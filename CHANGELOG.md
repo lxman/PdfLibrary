@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2.6.9] - 2026-11-29
+
+### Changed
+- Bump `Serilog` to 4.4.1.
+
 ## [2.6.8] - 2026-11-22
 
 ### Changed
