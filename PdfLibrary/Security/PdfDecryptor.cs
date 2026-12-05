@@ -361,7 +361,7 @@ internal class PdfDecryptor
         keyInput[_encryptionKey.Length + 3] = (byte)(generationNumber & 0xFF);
         keyInput[_encryptionKey.Length + 4] = (byte)((generationNumber >> 8) & 0xFF);
 
-        byte[] hash = MD5.HashData(keyInput);
+        byte[] hash = ManagedMd5.Hash(keyInput);
 
         int objectKeyLength = Math.Min(_keyLengthBytes + 5, 16);
         var objectKey = new byte[objectKeyLength];
@@ -388,7 +388,7 @@ internal class PdfDecryptor
         keyInput[_encryptionKey.Length + 4] = (byte)((generationNumber >> 8) & 0xFF);
         Array.Copy(AesSaltMarker, 0, keyInput, _encryptionKey.Length + 5, 4);
 
-        byte[] hash = MD5.HashData(keyInput);
+        byte[] hash = ManagedMd5.Hash(keyInput);
 
         // AES-128 always uses 16 byte key
         return hash;
@@ -400,30 +400,19 @@ internal class PdfDecryptor
     /// </summary>
     private byte[] ComputeEncryptionKeyV1V4(string password, byte[] oValue, int permissions)
     {
-        using var md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
-
         byte[] paddedPassword = PadPassword(password);
-        md5.AppendData(paddedPassword);
-        md5.AppendData(oValue);
-
         byte[] pBytes = [(byte)permissions, (byte)(permissions >> 8), (byte)(permissions >> 16), (byte)(permissions >> 24)];
-        md5.AppendData(pBytes);
-        md5.AppendData(_documentId);
-
-        // Revision 4: If metadata is not encrypted, pass 0xFFFFFFFF
-        if (_revision >= 4 && !_encryptMetadata)
-        {
-            md5.AppendData([0xFF, 0xFF, 0xFF, 0xFF]);
-        }
-
-        byte[] hash = md5.GetHashAndReset();
+        byte[]? metaMarker = _revision >= 4 && !_encryptMetadata ? [0xFF, 0xFF, 0xFF, 0xFF] : null;
+        byte[] hash = metaMarker is null
+            ? ManagedMd5.HashChunks(paddedPassword, oValue, pBytes, _documentId)
+            : ManagedMd5.HashChunks(paddedPassword, oValue, pBytes, _documentId, metaMarker);
 
         // Revision 3+: 50 additional MD5 iterations
         if (_revision >= 3)
         {
             for (var i = 0; i < 50; i++)
             {
-                hash = MD5.HashData(hash.AsSpan(0, _keyLengthBytes));
+                hash = ManagedMd5.Hash(hash.AsSpan(0, _keyLengthBytes));
             }
         }
 
@@ -447,10 +436,7 @@ internal class PdfDecryptor
         }
         else
         {
-            using var md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
-            md5.AppendData(PasswordPadding);
-            md5.AppendData(_documentId);
-            computedU = md5.GetHashAndReset();
+            computedU = ManagedMd5.HashChunks(PasswordPadding, _documentId);
 
             for (var i = 0; i < 20; i++)
             {
@@ -475,13 +461,13 @@ internal class PdfDecryptor
     private byte[] RecoverUserPasswordFromOwner(string ownerPassword, byte[] oValue)
     {
         byte[] paddedPassword = PadPassword(ownerPassword);
-        byte[] hash = MD5.HashData(paddedPassword);
+        byte[] hash = ManagedMd5.Hash(paddedPassword);
 
         if (_revision >= 3)
         {
             for (var i = 0; i < 50; i++)
             {
-                hash = MD5.HashData(hash);
+                hash = ManagedMd5.Hash(hash);
             }
         }
 

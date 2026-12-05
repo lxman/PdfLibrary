@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2.6.10] - 2026-12-05
+
+### Fixed
+- **Encrypted PDF support on browser WebAssembly (`browser-wasm`).** Added internal pure-managed RFC 1321 MD5 (`ManagedMd5`) and FIPS 197 AES-128/192/256 (`ManagedAes`) fallbacks activated only when `OperatingSystem.IsBrowser()` is true, allowing RC4 and AES encrypted PDFs (including owner-only permission-locked documents) to open and decrypt in WebAssembly while retaining native `System.Security.Cryptography` implementations on Desktop and Server.
+
 ## [2.6.9] - 2026-11-29
 
 ### Changed

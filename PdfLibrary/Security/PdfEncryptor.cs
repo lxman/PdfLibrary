@@ -202,14 +202,14 @@ internal class PdfEncryptor
         byte[] paddedOwner = PadPassword(ownerPassword);
 
         // Step b: MD5 hash
-        byte[] hash = MD5.HashData(paddedOwner);
+        byte[] hash = ManagedMd5.Hash(paddedOwner);
 
         // Step c: For R=3+, do 50 additional iterations
         if (Revision >= 3)
         {
             for (var i = 0; i < 50; i++)
             {
-                hash = MD5.HashData(hash);
+                hash = ManagedMd5.Hash(hash);
             }
         }
 
@@ -254,16 +254,7 @@ internal class PdfEncryptor
     /// </summary>
     private byte[] ComputeEncryptionKeyV1V4(string userPassword, byte[] oValue, int permissions)
     {
-        using var md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
-
-        // Step a-b: Pad password
         byte[] paddedPassword = PadPassword(userPassword);
-        md5.AppendData(paddedPassword);
-
-        // Step c: O value
-        md5.AppendData(oValue);
-
-        // Step d: Permissions (low-order bytes first)
         byte[] pBytes =
         [
             (byte)permissions,
@@ -271,22 +262,16 @@ internal class PdfEncryptor
             (byte)(permissions >> 16),
             (byte)(permissions >> 24)
         ];
-        md5.AppendData(pBytes);
 
-        // Step e: Document ID
-        md5.AppendData(_documentId);
-
-        // Step f: For R=4, if metadata not encrypted, add 0xFFFFFFFF
-        // (We always encrypt metadata for simplicity)
-
-        byte[] hash = md5.GetHashAndReset();
+        // Step f: For R=4, if metadata not encrypted, add 0xFFFFFFFF (we always encrypt metadata)
+        byte[] hash = ManagedMd5.HashChunks(paddedPassword, oValue, pBytes, _documentId);
 
         // Step g: For R=3+, do 50 additional iterations
         if (Revision >= 3)
         {
             for (var i = 0; i < 50; i++)
             {
-                hash = MD5.HashData(hash.AsSpan(0, _keyLengthBytes));
+                hash = ManagedMd5.Hash(hash.AsSpan(0, _keyLengthBytes));
             }
         }
 
@@ -311,10 +296,7 @@ internal class PdfEncryptor
 
         // Algorithm 5 (R=3+)
         // Step a: MD5 hash of padding + document ID
-        using var md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
-        md5.AppendData(PasswordPadding);
-        md5.AppendData(_documentId);
-        byte[] hash = md5.GetHashAndReset();
+        byte[] hash = ManagedMd5.HashChunks(PasswordPadding, _documentId);
 
         // Step b-c: 20 RC4 iterations
         for (var i = 0; i < 20; i++)
@@ -359,7 +341,7 @@ internal class PdfEncryptor
         keyInput[_fileEncryptionKey.Length + 3] = (byte)(generationNumber & 0xFF);
         keyInput[_fileEncryptionKey.Length + 4] = (byte)((generationNumber >> 8) & 0xFF);
 
-        byte[] hash = MD5.HashData(keyInput);
+        byte[] hash = ManagedMd5.Hash(keyInput);
 
         int objectKeyLength = Math.Min(_keyLengthBytes + 5, 16);
         var objectKey = new byte[objectKeyLength];
@@ -401,7 +383,7 @@ internal class PdfEncryptor
         keyInput[_fileEncryptionKey.Length + 7] = 0x6C; // 'l'
         keyInput[_fileEncryptionKey.Length + 8] = 0x54; // 'T'
 
-        return MD5.HashData(keyInput);
+        return ManagedMd5.Hash(keyInput);
     }
 
     // ==================== AES-256 Encryption ====================
@@ -504,6 +486,9 @@ internal class PdfEncryptor
         RandomNumberGenerator.Fill(perms.AsSpan(12, 4));
 
         // AES-256-ECB encrypt (no IV, single block)
+        if (OperatingSystem.IsBrowser())
+            return ManagedAes.EncryptEcbNoPadding(fileKey, perms);
+
         using var aes = Aes.Create();
         aes.Key = fileKey;
         aes.Mode = CipherMode.ECB;

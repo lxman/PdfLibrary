@@ -35,25 +35,33 @@ internal static class AesCipher
         var ciphertext = new byte[ciphertextLength];
         Array.Copy(data, 16, ciphertext, 0, ciphertextLength);
 
-        using var aes = Aes.Create();
-        aes.Key = key;
-        aes.IV = iv;
-        aes.Mode = CipherMode.CBC;
-        aes.Padding = PaddingMode.None; // PDF handles padding manually
-
-        using ICryptoTransform decryptor = aes.CreateDecryptor();
-
-        // AES requires input to be multiple of block size
-        // If not, we need to pad it (this shouldn't happen with valid PDF data)
-        int paddedLength = (ciphertext.Length + 15) / 16 * 16;
-        if (paddedLength != ciphertext.Length)
+        byte[] decrypted;
+        if (OperatingSystem.IsBrowser())
         {
-            var padded = new byte[paddedLength];
-            Array.Copy(ciphertext, padded, ciphertext.Length);
-            ciphertext = padded;
+            decrypted = ManagedAes.DecryptCbcNoPadding(key, iv, ciphertext);
         }
+        else
+        {
+            using var aes = Aes.Create();
+            aes.Key = key;
+            aes.IV = iv;
+            aes.Mode = CipherMode.CBC;
+            aes.Padding = PaddingMode.None; // PDF handles padding manually
 
-        byte[] decrypted = decryptor.TransformFinalBlock(ciphertext, 0, ciphertext.Length);
+            using ICryptoTransform decryptor = aes.CreateDecryptor();
+
+            // AES requires input to be multiple of block size
+            // If not, we need to pad it (this shouldn't happen with valid PDF data)
+            int paddedLength = (ciphertext.Length + 15) / 16 * 16;
+            if (paddedLength != ciphertext.Length)
+            {
+                var padded = new byte[paddedLength];
+                Array.Copy(ciphertext, padded, ciphertext.Length);
+                ciphertext = padded;
+            }
+
+            decrypted = decryptor.TransformFinalBlock(ciphertext, 0, ciphertext.Length);
+        }
 
         // Remove PKCS#7 padding if present (object data); never for the raw file key (see removePadding).
         return removePadding ? RemovePkcs7Padding(decrypted) : decrypted;
@@ -95,29 +103,41 @@ internal static class AesCipher
     /// <returns>IV + ciphertext</returns>
     public static byte[] Encrypt(byte[] key, byte[] data, byte[]? iv = null)
     {
-        using var aes = Aes.Create();
-        aes.Key = key;
-        aes.Mode = CipherMode.CBC;
-        aes.Padding = PaddingMode.PKCS7;
+        if (iv is not null && iv.Length != 16)
+            throw new ArgumentException("IV must be 16 bytes", nameof(iv));
 
-        // Use provided IV or generate random one
-        if (iv is not null)
+        byte[] actualIv;
+        byte[] ciphertext;
+        if (OperatingSystem.IsBrowser())
         {
-            if (iv.Length != 16)
-                throw new ArgumentException("IV must be 16 bytes", nameof(iv));
-            aes.IV = iv;
+            actualIv = new byte[16];
+            if (iv is not null)
+                Array.Copy(iv, actualIv, 16);
+            else
+                RandomNumberGenerator.Fill(actualIv);
+
+            ciphertext = ManagedAes.EncryptCbcPkcs7(key, actualIv, data);
         }
         else
         {
-            aes.GenerateIV();
-        }
+            using var aes = Aes.Create();
+            aes.Key = key;
+            aes.Mode = CipherMode.CBC;
+            aes.Padding = PaddingMode.PKCS7;
 
-        using ICryptoTransform encryptor = aes.CreateEncryptor();
-        byte[] ciphertext = encryptor.TransformFinalBlock(data, 0, data.Length);
+            if (iv is not null)
+                aes.IV = iv;
+            else
+                aes.GenerateIV();
+
+            actualIv = aes.IV;
+            using ICryptoTransform encryptor = aes.CreateEncryptor();
+            ciphertext = encryptor.TransformFinalBlock(data, 0, data.Length);
+        }
 
         // Prepend IV to ciphertext
         var result = new byte[16 + ciphertext.Length];
-        Array.Copy(aes.IV, 0, result, 0, 16);
+        Array.Copy(actualIv, 0, result, 0, 16);
         Array.Copy(ciphertext, 0, result, 16, ciphertext.Length);
 
         return result;
@@ -129,6 +149,9 @@ internal static class AesCipher
     /// </summary>
     public static byte[] EncryptNoPrependIV(byte[] key, byte[] data, byte[] iv)
     {
+        if (OperatingSystem.IsBrowser())
+            return ManagedAes.EncryptCbcNoPadding(key, iv, data);
+
         using var aes = Aes.Create();
         aes.Key = key;
         aes.IV = iv;
