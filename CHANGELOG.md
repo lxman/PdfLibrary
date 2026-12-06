@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2.6.11] - 2026-12-06
+
+### Changed
+- Bump `Serilog` to 4.4.2, `Serilog.Sinks.Console` to 6.1.2, `Serilog.Sinks.File` to 8.0.0, `Microsoft.SourceLink.GitHub` to 11.0.100, `xunit.v3` to 4.0.4, and `xunit.runner.visualstudio` to 4.0.2.
+
 ## [2.6.10] - 2026-12-05
 
 ### Fixed

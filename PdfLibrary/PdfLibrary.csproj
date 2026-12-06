@@ -8,11 +8,11 @@
         <!-- NuGet Package Metadata -->
         <PackageId>Lxman.PdfLibrary</PackageId>
         <Title>PdfLibrary</Title>
-        <Version>2.6.10</Version>
+        <Version>2.6.11</Version>
         <Authors>Michael Jordan</Authors>
         <Description>A comprehensive .NET library for parsing, rendering, creating, editing, optimizing, and validating PDF documents. Pure C# implementation with no native or third-party codec dependencies; cross-platform on .NET 8, 9, and 10. Supports PDF 1.x and 2.0, and includes a read-only conformance preflight for PDF/A (2b/2u/3b), PDF/X-4, and PDF/UA-1.</Description>
         <PackageTags>pdf;pdf-reader;pdf-writer;pdf-renderer;pdf-editor;document;csharp;cross-platform;pure-csharp;managed;pdf2.0;pdfa;pdfx;pdf-ua;conformance;preflight;validation;accessibility</PackageTags>
-        <PackageReleaseNotes>2.6.10 adds pure-managed browser-WASM MD5 and AES fallbacks so encrypted PDFs open and decrypt cleanly in .NET WebAssembly environments. See CHANGELOG.md.</PackageReleaseNotes>
+        <PackageReleaseNotes>2.6.11 updates Serilog (4.4.2), Serilog.Sinks.Console (6.1.2), and Serilog.Sinks.File (8.0.0). See CHANGELOG.md.</PackageReleaseNotes>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://github.com/lxman/PdfLibrary</PackageProjectUrl>
         <RepositoryUrl>https://github.com/lxman/PdfLibrary</RepositoryUrl>
