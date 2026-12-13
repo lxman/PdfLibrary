@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2.6.12] - 2026-12-13
+
+### Changed
+- Bump `System.Text.Json` to 10.0.16, `Microsoft.SourceLink.GitHub` to 11.0.101, and `Microsoft.NET.Test.Sdk` to 18.13.0.
+
 ## [2.6.11] - 2026-12-06
 
 ### Changed
